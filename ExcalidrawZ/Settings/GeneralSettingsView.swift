@@ -242,6 +242,10 @@ struct GeneralSettingsView: View {
 #endif // os(macOS) && !APP_STORE
         
         Section {
+#if LOCAL_MACOS_BUILD
+            Toggle(.localizable(.settingsICloudToggleDisable), isOn: .constant(true))
+                .disabled(true)
+#else
             Toggle(
                 .localizable(.settingsICloudToggleDisable),
                 isOn: Binding {
@@ -252,6 +256,7 @@ struct GeneralSettingsView: View {
                 }
             )
             .modifier(ToggleICloudSyncingModifier())
+#endif
         } header: {
             Text(localizable: .settingsICloudTitle)
         }

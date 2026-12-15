@@ -34,10 +34,18 @@ struct ExcalidrawServerLogger: Logging {
 }
 
 class ExcalidrawServer {
-    #if DEBUG
-    let server = HTTPServer(port: 8486, logger: ExcalidrawServerLogger())
+    #if LOCAL_MACOS_BUILD
+    static let port: UInt16 = 8488
+    let server = HTTPServer(
+        address: try! sockaddr_in.inet(ip4: "127.0.0.1", port: ExcalidrawServer.port),
+        logger: ExcalidrawServerLogger()
+    )
+    #elseif DEBUG
+    static let port: UInt16 = 8486
+    let server = HTTPServer(port: ExcalidrawServer.port, logger: ExcalidrawServerLogger())
     #else
-    let server = HTTPServer(port: 8487, logger: ExcalidrawServerLogger())
+    static let port: UInt16 = 8487
+    let server = HTTPServer(port: ExcalidrawServer.port, logger: ExcalidrawServerLogger())
     #endif
     init(autoStart: Bool = true) {
         if isPreview { return }

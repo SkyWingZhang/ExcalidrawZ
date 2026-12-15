@@ -159,11 +159,8 @@ class ExcalidrawCore: NSObject, ObservableObject {
         let request: URLRequest
         switch self.parent?.type {
             case .normal:
-#if DEBUG
-                request = URLRequest(url: URL(string: "http://127.0.0.1:8486/index.html")!)
-#else
-                request = URLRequest(url: URL(string: "http://127.0.0.1:8487/index.html")!)
-#endif
+                let url = URL(string: "http://127.0.0.1:\(ExcalidrawServer.port)/index.html")!
+                request = URLRequest(url: url)
                 self.webView.load(request)
             case .collaboration:
                 var url = Secrets.shared.collabURL

@@ -11,7 +11,11 @@ import Logging
 
 class PersistenceController {
     static let shared = {
+#if LOCAL_MACOS_BUILD
+        let cloudKitEnabled = false
+#else
         let cloudKitEnabled = !UserDefaults.standard.bool(forKey: "DisableCloudSync")
+#endif
         let stack = PersistenceController(cloudKitEnabled: cloudKitEnabled)
         stack.prepare()
         return stack

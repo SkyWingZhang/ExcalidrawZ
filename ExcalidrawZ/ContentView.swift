@@ -64,7 +64,9 @@ struct ContentView: View {
             .environmentObject(shareFileState)
             .environmentObject(canvasPreferencesState)
             .modifier(DragStateModifier())
+#if !LOCAL_MACOS_BUILD
             .modifier(StartupSyncModifier())
+#endif
             .modifier(CoreDataMigrationModifier())
             .swiftyAlert(logs: true)
             .bindWindow($window)

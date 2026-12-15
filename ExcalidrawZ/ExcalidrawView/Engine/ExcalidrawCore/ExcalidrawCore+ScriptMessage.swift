@@ -123,6 +123,9 @@ extension ExcalidrawCore: WKScriptMessageHandler {
                         self.parent?.canvasPreferencesState.apply(snapshot)
                     }
 
+                case .ignoredEvent:
+                    break
+
                 case .log(let logMessage):
                     _ = logMessage
                     // self.onWebLog(message: logMessage)
@@ -442,6 +445,14 @@ extension ExcalidrawCore {
         // Canvas Preferences
         case onCanvasPreferencesChanged
 
+        // Notifications whose results are either awaited directly or unused by the native UI.
+        case onElementsChanged
+        case onCameraChanged
+        case onSearchResults
+        case getElementsBlob
+        case getElementsSVG
+        case getAllMedias
+
         case log
     }
     
@@ -475,6 +486,7 @@ extension ExcalidrawCore {
 
         // Canvas Preferences
         case onCanvasPreferencesChanged(CanvasPreferencesChangedMessage)
+        case ignoredEvent
 
         case log(LogMessage)
         
@@ -537,6 +549,10 @@ extension ExcalidrawCore {
                 // Canvas Preferences
                 case .onCanvasPreferencesChanged:
                     self = .onCanvasPreferencesChanged(try CanvasPreferencesChangedMessage(from: decoder))
+
+                case .onElementsChanged, .onCameraChanged, .onSearchResults,
+                     .getElementsBlob, .getElementsSVG, .getAllMedias:
+                    self = .ignoredEvent
 
                 case .log:
                     self = .log(try LogMessage(from: decoder))

@@ -41,6 +41,9 @@ struct ExcalidrawZApp: App {
     private let updaterController: SPUStandardUpdaterController
 #endif
     init() {
+#if LOCAL_MACOS_BUILD
+        UserDefaults.standard.register(defaults: ["DisableCloudSync": true])
+#endif
         // Configure logging level
         LoggingSystem.bootstrap { label in
             var handler = StreamLogHandler.standardOutput(label: label)
