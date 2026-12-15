@@ -162,23 +162,25 @@ struct ExcalidrawToolbar: View {
         size: CGFloat = 20,
         withFooter: Bool = true
     ) -> some View {
+        let pickerPadding: EdgeInsets = {
+            if #available(macOS 26.0, iOS 26.0, *) {
+                return EdgeInsets()
+            }
+
+            let horizontal = size / 3
+            var vertical = horizontal
+            if #unavailable(macOS 13.0) {
+                // Keep the drawing pickers within the macOS 12 title bar.
+                vertical = size / 10
+            }
+            return EdgeInsets(top: vertical, leading: horizontal, bottom: vertical, trailing: horizontal)
+        }()
+
         HStack(spacing: size / 2) {
             SegmentedPicker(selection: $toolState.activatedTool) {
                 primaryToolPikcerItems(size: size, withFooter: withFooter)
             }
-            .padding({
-                if #available(macOS 26.0, iOS 26.0, *) {
-                    .top
-                } else {
-                    .all
-                }
-            }(), {
-                if #available(macOS 26.0, iOS 26.0, *) {
-                    0
-                } else {
-                    size / 3
-                }
-            }())
+            .padding(pickerPadding)
             .background {
                 if #available(macOS 26.0, iOS 26.0, *) {
                     
@@ -230,7 +232,7 @@ struct ExcalidrawToolbar: View {
                let tool = toolState.activatedTool {
                 secondaryPickerItemsMenu(tool: tool, size: size)
                     .buttonStyle(.borderless)
-                    .padding(size / 3)
+                    .padding(pickerPadding)
                     .background {
                         let isSelected = toolState.activatedTool != nil && secondaryPickerItems.contains(toolState.activatedTool!)
                         if #available(macOS 14.0, iOS 17.0, *) {
