@@ -343,7 +343,7 @@ struct ShareViewLagacy: View {
         }
         .animation(.default, value: route.last)
         .padding(.horizontal, 40)
-        .frame(width: 460, height: 300)
+        .frame(width: 460, height: route.last == .exportImage ? 442 : 300)
     }
     
 #if os(iOS)
@@ -396,14 +396,10 @@ struct ShareViewLagacy: View {
 #endif
 #if os(macOS)
                 SquareButton(title: .localizable(.exportSheetButtonArchive), icon: .archivebox) {
-                    Task {
-                        do {
-                            try await archiveAllFiles(context: viewContext)
-                        } catch {
-                            await MainActor.run {
-                                alertToast(error)
-                            }
-                        }
+                    do {
+                        try await archiveAllFiles(context: viewContext)
+                    } catch {
+                        alertToast(error)
                     }
                 }
 #endif
@@ -424,11 +420,9 @@ struct ShareViewLagacy: View {
 }
 
 fileprivate struct SquareButton: View {
-    @Environment(\.isEnabled) var isEnabled
-    
     var title: LocalizedStringKey
     var icon: SFSymbol
-    var action: () async -> Void
+    var action: @MainActor () async -> Void
     var priority: TaskPriority?
     var loading: Bool
     
@@ -437,7 +431,7 @@ fileprivate struct SquareButton: View {
         icon: SFSymbol,
         priority: TaskPriority? = nil,
         loading: Bool = false,
-        action: @escaping () async -> Void
+        action: @escaping @MainActor () async -> Void
     ) {
         self.title = title
         self.icon = icon
@@ -454,14 +448,11 @@ fileprivate struct SquareButton: View {
     
     var body: some View {
         Button {
-            Task.detached(priority: priority) {
-                await MainActor.run {
-                    isLoading = true
-                }
+            guard !showLoading else { return }
+            isLoading = true
+            Task(priority: priority) { @MainActor in
+                defer { isLoading = false }
                 await action()
-                await MainActor.run {
-                    isLoading = false
-                }
             }
         } label: {
             Self
@@ -475,6 +466,7 @@ fileprivate struct SquareButton: View {
                 .animation(.default, value: showLoading)
         }
         .buttonStyle(ExportButtonStyle())
+        .disabled(showLoading)
     }
     
     @MainActor @ViewBuilder

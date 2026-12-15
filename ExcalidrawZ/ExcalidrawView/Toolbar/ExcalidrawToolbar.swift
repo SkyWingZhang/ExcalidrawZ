@@ -113,22 +113,20 @@ struct ExcalidrawToolbar: View {
         leadingTollsContent()
         
         ExcalidrawToolbarToolContainer { sizeClass in
-            HStack(spacing: 10) {
-                ZStack {
-                    Color.clear
-                    if sizeClass == .dense {
-                        denseContent()
-                    } else {
-                        segmentedPicker(sizeClass: sizeClass)
-                    }
-                }
+            let pickerItems = toolbarPickerItems(for: sizeClass)
+
+            if sizeClass == .dense {
+                denseContent()
+            } else {
+                segmentedPicker(
+                    primaryPickerItems: pickerItems.primary,
+                    secondaryPickerItems: pickerItems.secondary
+                )
             }
-        }
-        
-        if #available(macOS 26.0, iOS 26.0, *),
-            !secondaryPickerItems.isEmpty,
-           let tool = toolState.activatedTool {
-            secondaryPickerItemsMenu(tool: tool)
+
+            if #available(macOS 26.0, *), !pickerItems.secondary.isEmpty {
+                secondaryPickerItemsMenu(pickerItems.secondary)
+            }
         }
         
         moreTools()
@@ -155,10 +153,30 @@ struct ExcalidrawToolbar: View {
     }
     
     @State private var lastActivatedSecondaryTool: ExcalidrawTool?
+
+    private func toolbarPickerItems(
+        for sizeClass: ExcalidrawToolbarToolSizeClass
+    ) -> (primary: [ExcalidrawTool], secondary: [ExcalidrawTool]) {
+        let tools: [ExcalidrawTool] = [
+            .cursor, .rectangle, .diamond, .ellipse, .arrow, .line, .freedraw, .text,
+            .image, .eraser, .laser, .lasso, .hand, .frame, .webEmbed, .magicFrame,
+        ]
+        switch sizeClass {
+            case .dense:
+                return ([], [])
+            case .compact:
+                return (Array(tools.prefix(6)), Array(tools.dropFirst(6)))
+            case .regular:
+                return (Array(tools.prefix(9)), Array(tools.dropFirst(9)))
+            case .expanded:
+                return (tools, [])
+        }
+    }
     
     @MainActor @ViewBuilder
     private func segmentedPicker(
-        sizeClass: ExcalidrawToolbarToolSizeClass,
+        primaryPickerItems: [ExcalidrawTool],
+        secondaryPickerItems: [ExcalidrawTool],
         size: CGFloat = 20,
         withFooter: Bool = true
     ) -> some View {
@@ -178,7 +196,10 @@ struct ExcalidrawToolbar: View {
 
         HStack(spacing: size / 2) {
             SegmentedPicker(selection: $toolState.activatedTool) {
-                primaryToolPikcerItems(size: size, withFooter: withFooter)
+                ForEach(primaryPickerItems, id: \.self) { tool in
+                    toolPickerItemView(tool: tool, size: size, withFooter: withFooter)
+                        .tag(tool)
+                }
             }
             .padding(pickerPadding)
             .background {
@@ -193,48 +214,13 @@ struct ExcalidrawToolbar: View {
                         .fill(.regularMaterial)
                 }
             }
-            .watch(value: sizeClass) {
-                _,
-                newValue in
-                if newValue == .compact {
-                    primaryPickerItems = [.cursor, .rectangle, .diamond, .ellipse, .arrow, .line]
-                    secondaryPickerItems = [.freedraw, .text, .image, .eraser, .laser, .lasso, .hand, .frame, .webEmbed, .magicFrame]
-                } else if newValue == .regular {
-                    primaryPickerItems = [.cursor, .rectangle, .diamond, .ellipse, .arrow, .line, .freedraw, .text, .image]
-                    secondaryPickerItems = [.eraser, .laser, .lasso, .hand, .frame, .webEmbed, .magicFrame,]
-                } else /*if newValue == .expanded || newValue == .dense*/ {
-                    primaryPickerItems = [
-                        .cursor,
-                        .rectangle,
-                        .diamond,
-                        .ellipse,
-                        .arrow,
-                        .line,
-                        .freedraw,
-                        .text,
-                        .image,
-                        .eraser,
-                        .laser,
-                        .lasso,
-                        .hand,
-                        .frame,
-                        .webEmbed,
-                        .magicFrame,
-                    ]
-                    secondaryPickerItems = []
-                }
-            }
-            
-            if #available(macOS 26.0, iOS 26.0, *) {
-                
-            } else if !secondaryPickerItems.isEmpty,
-               sizeClass != .expanded,
-               let tool = toolState.activatedTool {
-                secondaryPickerItemsMenu(tool: tool, size: size)
+
+            if #unavailable(macOS 26.0, iOS 26.0), !secondaryPickerItems.isEmpty {
+                secondaryPickerItemsMenu(secondaryPickerItems, size: size)
                     .buttonStyle(.borderless)
                     .padding(pickerPadding)
                     .background {
-                        let isSelected = toolState.activatedTool != nil && secondaryPickerItems.contains(toolState.activatedTool!)
+                        let isSelected = secondaryPickerItems.contains { $0 == toolState.activatedTool }
                         if #available(macOS 14.0, iOS 17.0, *) {
                             RoundedRectangle(cornerRadius: size / 1.6)
                                 .fill(
@@ -268,62 +254,33 @@ struct ExcalidrawToolbar: View {
     
     @MainActor @ViewBuilder
     private func secondaryPickerItemsMenu(
-        tool: ExcalidrawTool,
+        _ secondaryPickerItems: [ExcalidrawTool],
         size: CGFloat = 20,
     ) -> some View {
+        let activeTool = secondaryPickerItems.first { $0 == toolState.activatedTool }
+        let previousTool = secondaryPickerItems.first { $0 == lastActivatedSecondaryTool }
+
         Menu {
             Picker(selection: $toolState.activatedTool) {
                 ForEach(secondaryPickerItems, id: \.self) { tool in
                     densePickerItems(tool: tool)
-                        .tag(tool)
+                        .tag(Optional(tool))
                 }
             } label: { }
                 .pickerStyle(.inline)
         } label: {
-            SegmentedToolPickerItemView(
-                tool: {
-                    if let lastActivatedSecondaryTool, secondaryPickerItems.contains(lastActivatedSecondaryTool) {
-                        return lastActivatedSecondaryTool
-                    } else {
-                        return (secondaryPickerItems.contains(tool) ? tool : secondaryPickerItems.first!)
-                    }
-                }(),
-                size: size,
-                withFooter: false
-            )
-            .foregroundStyle(
-                toolState.activatedTool != nil && secondaryPickerItems.contains(toolState.activatedTool!)
-                ? AnyShapeStyle(Color.accentColor)
-                : AnyShapeStyle(HierarchicalShapeStyle.primary)
-            )
-        } primaryAction: {
-            if let lastActivatedSecondaryTool,
-               secondaryPickerItems.contains(lastActivatedSecondaryTool) {
-                toolState.setActivedTool(lastActivatedSecondaryTool)
-            } else {
-                toolState.setActivedTool(secondaryPickerItems.first)
+            if let tool = previousTool ?? activeTool ?? secondaryPickerItems.first {
+                SegmentedToolPickerItemView(tool: tool, size: size, withFooter: false)
+                    .foregroundStyle(
+                        activeTool != nil
+                        ? AnyShapeStyle(Color.accentColor)
+                        : AnyShapeStyle(HierarchicalShapeStyle.primary)
+                    )
             }
+        } primaryAction: {
+            toolState.setActivedTool(previousTool ?? secondaryPickerItems.first)
         }
         .menuIndicator(.visible)
-    }
-    
-    @State private var primaryPickerItems: [ExcalidrawTool] = []
-    @State private var secondaryPickerItems: [ExcalidrawTool] = []
-    
-    @MainActor @ViewBuilder
-    private func primaryToolPikcerItems(size: CGFloat, withFooter: Bool) -> some View {
-        ForEach(primaryPickerItems, id: \.self) { tool in
-            toolPickerItemView(tool: tool, size: size, withFooter: withFooter)
-                .tag(tool)
-        }
-    }
-    
-    @MainActor @ViewBuilder
-    private func secondaryToolPikcerItems(size: CGFloat, withFooter: Bool) -> some View {
-        ForEach(secondaryPickerItems, id: \.self) { tool in
-            toolPickerItemView(tool: tool, size: size, withFooter: withFooter)
-                .tag(tool)
-        }
     }
     
     @MainActor @ViewBuilder
@@ -539,7 +496,7 @@ struct ExcalidrawToolbar: View {
             Picker(selection: $toolState.activatedTool) {
                 ForEach(ExcalidrawTool.allCases, id: \.self) { tool in
                     densePickerItems(tool: tool)
-                        .tag(tool)
+                        .tag(Optional(tool))
                 }
             } label: {
                 Text(.localizable(.toolbarActiveToolTitle))
@@ -630,6 +587,7 @@ enum ExcalidrawToolbarToolSizeClass {
 }
 
 struct ExcalidrawToolbarToolContainer<Content: View>: View {
+    @Environment(\.containerSize) private var containerSize
     @EnvironmentObject private var layoutState: LayoutState
     @EnvironmentObject private var fileState: FileState
     
@@ -641,32 +599,8 @@ struct ExcalidrawToolbarToolContainer<Content: View>: View {
         self.content = content
     }
     
-    @State private var sizeClass: ExcalidrawToolbarToolSizeClass = .dense
-    
     var body: some View {
-        content(sizeClass)
-            .background {
-                WithContainerSize { containerSize in
-                    // let _ = print(containerSize)
-                    Color.clear
-                        .watch(value: containerSize) { _, newValue in
-                            let newSizeClass = getSizeClass(containerSize.width)
-                            if newSizeClass != sizeClass {
-                                self.sizeClass = newSizeClass
-                            }
-                        }
-                        .onChange(of: layoutState.isInspectorPresented) { _ in
-                            DispatchQueue.main.async {
-                                self.sizeClass = getSizeClass(containerSize.width)
-                            }
-                        }
-                        .onChange(of: layoutState.isSidebarPresented) { _ in
-                            DispatchQueue.main.async {
-                                self.sizeClass = getSizeClass(containerSize.width)
-                            }
-                        }
-                }
-            }
+        content(getSizeClass(containerSize.width))
     }
     
     private func getSizeClass(_ width: CGFloat) -> ExcalidrawToolbarToolSizeClass {

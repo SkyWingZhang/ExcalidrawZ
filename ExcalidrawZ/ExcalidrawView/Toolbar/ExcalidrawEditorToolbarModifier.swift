@@ -129,8 +129,12 @@ struct ExcalidrawEditorToolbarModifier: ViewModifier {
             } else if #available(macOS 13.0, iOS 16.0, *) {
                 ExcalidrawToolbar()
                 .padding(.vertical, 2)
-            } else {
-                ExcalidrawToolbar()
+            } else if fileState.currentActiveFile != nil {
+                HStack {
+                    ExcalidrawToolbar()
+                }
+                .labelStyle(.iconOnly)
+                .fixedSize()
             }
         }
 #endif

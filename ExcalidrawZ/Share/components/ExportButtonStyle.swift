@@ -6,58 +6,48 @@
 //
 
 import SwiftUI
-import ChocofordUI
 
-struct ExportButtonStyle: PrimitiveButtonStyle {
-    @Environment(\.isEnabled) var isEnabled
+struct ExportButtonStyle: ButtonStyle {
+    @Environment(\.isEnabled) private var isEnabled
     
     @State private var isHovered = false
     
     let size: CGFloat = 86
     
     func makeBody(configuration: Configuration) -> some View {
-        PrimitiveButtonWrapper {
-            configuration.trigger()
-        } content: { isPressed in
-            configuration.label
-                .foregroundStyle(isEnabled ? .primary : .secondary)
-                .padding()
-                .frame(width: size, height: size)
-                .background {
+        configuration.label
+            .foregroundStyle(isEnabled ? .primary : .secondary)
+            .padding()
+            .frame(width: size, height: size)
+            .background {
+                let shape = RoundedRectangle(cornerRadius: 12)
+                let fill = backgroundStyle(isPressed: configuration.isPressed)
+
+                if #available(macOS 26.0, iOS 26.0, *) {
+                    shape.fill(fill)
+                        .glassEffect(.clear, in: shape)
+                } else {
                     ZStack {
-                        if #available(macOS 26.0, iOS 26.0, *) {
-                            RoundedRectangle(cornerRadius: 12)
-                                .fill(
-                                    isEnabled ?
-                                    (
-                                        isPressed ? AnyShapeStyle(Color.gray.opacity(0.4)) : AnyShapeStyle(isHovered ? .ultraThickMaterial : .regularMaterial)
-                                    ) : AnyShapeStyle(Color.clear)
-                                )
-                                .glassEffect(.clear, in: RoundedRectangle(cornerRadius: 12))
+                        shape.fill(fill)
+
+                        if #available(macOS 13.0, iOS 17.0, *) {
+                            shape.stroke(.separator, lineWidth: 0.5)
                         } else {
-                            RoundedRectangle(cornerRadius: 12)
-                                .fill(
-                                    isEnabled ?
-                                    (
-                                        isPressed ? AnyShapeStyle(Color.gray.opacity(0.4)) : AnyShapeStyle(isHovered ? .ultraThickMaterial : .regularMaterial)
-                                    ) : AnyShapeStyle(Color.clear)
-                                )
-                            
-                            if #available(macOS 13.0, iOS 17.0, *) {
-                                RoundedRectangle(cornerRadius: 12)
-                                    .stroke(.separator, lineWidth: 0.5)
-                            } else {
-                                RoundedRectangle(cornerRadius: 12)
-                                    .stroke(.gray, lineWidth: 0.5)
-                            }
+                            shape.stroke(.gray, lineWidth: 0.5)
                         }
-                        
-                       
                     }
-                    .animation(.default, value: isHovered)
                 }
-                .contentShape(Rectangle())
-                .onHover { isHovered = $0 }
+            }
+            .contentShape(Rectangle())
+            .onHover { isHovered = $0 }
+            .animation(.default, value: isHovered)
+    }
+
+    private func backgroundStyle(isPressed: Bool) -> AnyShapeStyle {
+        guard isEnabled else { return AnyShapeStyle(Color.clear) }
+        if isPressed {
+            return AnyShapeStyle(Color.gray.opacity(0.4))
         }
+        return AnyShapeStyle(isHovered ? Material.ultraThick : Material.regular)
     }
 }

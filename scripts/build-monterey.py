@@ -334,6 +334,37 @@ extension Bundle {{
     return [accessor]
 
 
+def patch_canvas_panning(source_code):
+    scroll_update = (
+        "this.translateCanvas({scrollX:this.state.scrollX-d/this.state.zoom.value,"
+        "scrollY:this.state.scrollY-u/this.state.zoom.value})"
+    )
+    finish_pan = "l=En(jd=()=>{jd=null,Bm=!1"
+    flush_pan = "window.removeEventListener(ie.BLUR,l),a.flush()"
+    if any(source_code.count(anchor) != 1 for anchor in (scroll_update, finish_pan, flush_pan)):
+        raise ValueError("Unexpected canvas panning handler in the v1.7.4 web core")
+
+    # Apply each viewport delta to the latest queued React state.
+    source_code = source_code.replace(scroll_update, """
+        if (d !== 0 || u !== 0) {
+            this.translateCanvas(({ scrollX, scrollY, zoom }) => ({
+                scrollX: scrollX - d / zoom.value,
+                scrollY: scrollY - u / zoom.value,
+            }));
+        }
+    """)
+    source_code = source_code.replace(finish_pan, "l=En(jd=releaseEvent=>{jd=null,Bm=!1")
+
+    # The release can arrive before a pointermove at the same coordinates.
+    return source_code.replace(flush_pan, """window.removeEventListener(ie.BLUR,l);
+        if (releaseEvent?.type === ie.POINTER_UP &&
+            (n.pointerId === undefined || releaseEvent.pointerId === n.pointerId)) {
+            a(releaseEvent);
+        }
+        a.flush();
+    """)
+
+
 def copy_web_core(destination):
     source = APP / "Resources/excalidraw-latest"
     version = json.loads((source / "version.json").read_text())["version"]
@@ -377,7 +408,7 @@ def copy_web_core(destination):
         const elementCount = await api.loadNativeScene(file);
         return { ...metadata, elementCount, durationMs: Date.now() - startedAt };
     """ + source_code[end:]
-    write(entry, source_code)
+    write(entry, patch_canvas_panning(source_code))
 
 
 def prepare_app(build, bundle):

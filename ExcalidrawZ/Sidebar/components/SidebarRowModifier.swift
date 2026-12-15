@@ -6,7 +6,6 @@
 //
 
 import SwiftUI
-import ChocofordUI
 
 struct ExcalidrawZSidebarRowModifier: ViewModifier {
     var isSelected: Bool
@@ -51,24 +50,20 @@ struct ExcalidrawZSidebarRowModifier: ViewModifier {
 }
 
 
-struct ExcalidrawZSidebarRowButtonStyle: PrimitiveButtonStyle {
+struct ExcalidrawZSidebarRowButtonStyle: ButtonStyle {
     var isSelected: Bool
     var isMultiSelected: Bool
     
     func makeBody(configuration: Configuration) -> some View {
-        PrimitiveButtonWrapper {
-            configuration.trigger()
-        } content: { isPressed in
-            configuration.label
-                .modifier(ExcalidrawZSidebarRowModifier(
-                    isSelected: isSelected,
-                    isMultiSelected: isMultiSelected
-                ))
-        }
+        configuration.label
+            .modifier(ExcalidrawZSidebarRowModifier(
+                isSelected: isSelected,
+                isMultiSelected: isMultiSelected
+            ))
     }
 }
  
-extension PrimitiveButtonStyle where Self == ExcalidrawZSidebarRowButtonStyle {
+extension ButtonStyle where Self == ExcalidrawZSidebarRowButtonStyle {
     static func excalidrawSidebarRow(
         isSelected: Bool,
         isMultiSelected: Bool
